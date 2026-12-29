@@ -1,0 +1,15 @@
+{
+  "name": "馬券メモ",
+  "short_name": "馬券メモ",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#059669",
+  "theme_color": "#059669",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
