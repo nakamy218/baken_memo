@@ -278,12 +278,13 @@
                         </div>
                     </div>
 
-                    <!-- 券種 -->
+　　　　　　　　　　　<!-- 券種 -->
                     <div>
                         <label class="block text-xs font-bold text-slate-500 mb-1">券種</label>
                         <select id="form-ticketType" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
                             <option value="単勝">単勝</option>
                             <option value="複勝">複勝</option>
+                            <option value="単勝＋複勝">単勝＋複勝</option>
                             <option value="枠連">枠連</option>
                             <option value="馬連">馬連</option>
                             <option value="ワイド">ワイド</option>
@@ -830,12 +831,12 @@
             document.getElementById('analyze-loading').classList.remove('hidden');
             errorBox.classList.add('hidden');
 
-            const prompt = `この画像は日本の競馬（JRAまたは地方競馬）の紙の馬券です。券面を読み取り、以下のキーのみを持つ厳密なJSONオブジェクトで返してください。Markdownのコードブロック記号（\`\`\`json等）は不要です。
+const prompt = `この画像は日本の競馬（JRAまたは地方競馬）の紙の馬券です。券面を読み取り、以下のキーのみを持つ厳密なJSONオブジェクトで返してください。Markdownのコードブロック記号（\`\`\`json等）は不要です。
 {
   "date": "YYYY-MM-DD（不明な場合は今日に近い推測日付または空文字）",
   "venue": "競馬場名（例: 東京, 中山, 京都, 阪神 など）",
   "raceNumber": "レース番号（例: 11R）",
-  "ticketType": "券種（単勝 / 複勝 / 枠連 / 馬連 / ワイド / 馬単 / 3連複 / 3連単 のいずれか）",
+  "ticketType": "券種（単勝 / 複勝 / 単勝＋複勝 / 枠連 / 馬連 / ワイド / 馬単 / 3連複 / 3連単 のいずれか。応援馬券や「がんばれ！」「単勝＋複勝」の表記がある場合は必ず「単勝＋複勝」とする）",
   "numbers": "買い目の馬番（例: 1-5-12 や 3→7）",
   "amount": 1000
 }
