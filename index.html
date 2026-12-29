@@ -346,25 +346,29 @@
             </section>
         </main>
 
-        <!-- 下部固定タブバー -->
-        <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 pt-2 pb-safe z-30 flex items-end justify-around">
-            <button onclick="switchTab('home')" id="nav-home" class="flex flex-col items-center gap-1 py-1 px-4 text-emerald-600 transition">
-                <i data-lucide="home" class="w-6 h-6"></i>
-                <span class="text-[10px] font-bold">ホーム</span>
-            </button>
+       <!-- 下部ナビゲーションバー -->
+        <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 pb-6 pt-2 px-4 z-50">
+            <div class="max-w-md mx-auto grid grid-cols-3 items-end justify-items-center">
+                <!-- ホーム -->
+                <button onclick="switchTab('home')" id="nav-home" class="flex flex-col items-center gap-1 text-emerald-600">
+                    <i data-lucide="home" class="w-6 h-6"></i>
+                    <span class="text-[10px] font-bold">ホーム</span>
+                </button>
 
-　　　　　　　<!-- 中央の目立つ「撮る」ボタン -->
-            <button onclick="switchTab('scan')" id="nav-scan" class="flex flex-col items-center -mt-7 pb-2 group">
-                <div class="w-14 h-14 bg-emerald-600 group-active:scale-95 text-white rounded-full shadow-lg shadow-emerald-600/30 flex items-center justify-center border-4 border-slate-50 transition">
-                    <i data-lucide="camera" class="w-6 h-6"></i>
-                </div>
-                <span class="text-[10px] font-bold text-slate-600 mt-1">馬券を撮る</span>
-            </button>
+                <!-- 中央の目立つ「撮る」ボタン -->
+                <button onclick="switchTab('scan')" id="nav-scan" class="flex flex-col items-center -mt-7 group">
+                    <div class="w-14 h-14 bg-emerald-600 group-active:scale-95 text-white rounded-full shadow-lg shadow-emerald-600/30 flex items-center justify-center border-4 border-slate-50 transition">
+                        <i data-lucide="camera" class="w-6 h-6"></i>
+                    </div>
+                    <span class="text-[10px] font-bold text-slate-600 mt-1">馬券を撮る</span>
+                </button>
 
-            <button onclick="switchTab('history')" id="nav-history" class="flex flex-col items-center gap-1 py-1 px-4 text-slate-400 transition">
-                <i data-lucide="list" class="w-6 h-6"></i>
-                <span class="text-[10px] font-bold">履歴</span>
-            </button>
+                <!-- 履歴 -->
+                <button onclick="switchTab('history')" id="nav-history" class="flex flex-col items-center gap-1 text-slate-400">
+                    <i data-lucide="list" class="w-6 h-6"></i>
+                    <span class="text-[10px] font-bold">履歴</span>
+                </button>
+            </div>
         </nav>
 
         <!-- ==========================================
