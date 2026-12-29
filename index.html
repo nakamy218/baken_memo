@@ -643,8 +643,15 @@
                 if (r.status === 'win' || r.status === 'lose') {
                     totalInvestment += amt;
                     totalPayout += pay;
-                    settledCount++;
-                    if (r.status === 'win') winCount++;
+
+                    // 買い目（numbers）をカンマ区切りで数えて点数化（空の場合は1点扱い）
+                    const rawNumbers = (r.numbers || '').trim();
+                    const numItems = rawNumbers ? rawNumbers.split(/[,、]/).map(s => s.trim()).filter(Boolean).length : 1;
+                    // 単勝＋複勝は1買い目につき2点として計算
+                    const points = r.ticketType === '単勝＋複勝' ? numItems * 2 : numItems;
+
+                    settledCount += points;
+                    if (r.status === 'win') winCount += 1;
                 }
             });
 
@@ -662,8 +669,8 @@
             document.getElementById('stat-payout').textContent = `¥${totalPayout.toLocaleString()}`;
             document.getElementById('stat-roi').innerHTML = `${roi.toFixed(1)}<span class="text-sm font-bold text-slate-400 ml-0.5">%</span>`;
             document.getElementById('stat-hitrate').innerHTML = `${hitRate.toFixed(1)}<span class="text-sm font-bold text-slate-400 ml-0.5">%</span>`;
-            document.getElementById('stat-count-settled').textContent = `確定 ${settledCount}件`;
-            document.getElementById('stat-hit-detail').textContent = `的中 ${winCount} / ${settledCount}件`;
+            document.getElementById('stat-count-settled').textContent = `確定 ${settledCount}点`;
+            document.getElementById('stat-hit-detail').textContent = `的中 ${winCount} / ${settledCount}点`;
 
             // 最近の馬券（最新3件）
             const recentContainer = document.getElementById('home-recent-list');
