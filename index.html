@@ -245,10 +245,10 @@
                 <form id="ticket-form" onsubmit="saveTicket(event)" class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100 space-y-4">
                     <input type="hidden" id="form-id">
 
-                    <!-- 開催日 -->
+　　　　　　　　　　　<!-- 開催日 -->
                     <div>
                         <label class="block text-xs font-bold text-slate-500 mb-1">開催日</label>
-                        <input type="date" id="form-date" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <input type="date" id="form-date" required class="w-full min-w-0 max-w-full appearance-none box-border bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
                     </div>
 
                     <!-- 競馬場 ＆ レース番号 -->
@@ -353,12 +353,12 @@
                 <span class="text-[10px] font-bold">ホーム</span>
             </button>
 
-            <!-- 中央の目立つ「撮る」ボタン -->
-            <button onclick="switchTab('scan')" id="nav-scan" class="flex flex-col items-center -mt-6 group">
+　　　　　　　<!-- 中央の目立つ「撮る」ボタン -->
+            <button onclick="switchTab('scan')" id="nav-scan" class="flex flex-col items-center -mt-7 pb-2 group">
                 <div class="w-14 h-14 bg-emerald-600 group-active:scale-95 text-white rounded-full shadow-lg shadow-emerald-600/30 flex items-center justify-center border-4 border-slate-50 transition">
                     <i data-lucide="camera" class="w-6 h-6"></i>
                 </div>
-                <span class="text-[10px] font-bold text-slate-600 mt-0.5">馬券を撮る</span>
+                <span class="text-[10px] font-bold text-slate-600 mt-1">馬券を撮る</span>
             </button>
 
             <button onclick="switchTab('history')" id="nav-history" class="flex flex-col items-center gap-1 py-1 px-4 text-slate-400 transition">
