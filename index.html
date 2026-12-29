@@ -354,15 +354,46 @@
                     <!-- JSで動的生成 -->
                 </div>
             </section>
+
+　　　　　<!-- カレンダー画面（準備中） -->
+        <section id="view-calendar" class="hidden p-4 space-y-4">
+            <div class="bg-white rounded-3xl p-8 shadow-sm border border-slate-100 text-center space-y-3">
+                <div class="w-16 h-16 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
+                    <i data-lucide="calendar" class="w-8 h-8"></i>
+                </div>
+                <h2 class="text-lg font-bold text-slate-800">カレンダー表示</h2>
+                <p class="text-sm text-slate-500">日別の収支がパッと見られる<br>カレンダー機能を準備中です！</p>
+            </div>
+        </section>
+
+        <!-- 分析画面 -->
+        <section id="view-analysis" class="hidden p-4 space-y-4">
+            <!-- 切り替えタブ -->
+            <div class="bg-slate-200/70 p-1 rounded-2xl grid grid-cols-3 gap-1">
+                <button onclick="switchAnalysisTab('ticket')" id="atab-ticket" class="py-2 text-xs font-bold rounded-xl bg-white text-emerald-600 shadow-sm transition">券種別</button>
+                <button onclick="switchAnalysisTab('venue')" id="atab-venue" class="py-2 text-xs font-bold rounded-xl text-slate-500 transition">競馬場別</button>
+                <button onclick="switchAnalysisTab('ouen')" id="atab-ouen" class="py-2 text-xs font-bold rounded-xl text-slate-500 transition">応援馬券</button>
+            </div>
+
+            <!-- 分析結果リスト -->
+            <div id="analysis-content" class="space-y-3"></div>
+        </section>
+            
         </main>
 
        <!-- 下部ナビゲーションバー -->
-        <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 pb-6 pt-2 px-4 z-50">
-            <div class="max-w-md mx-auto grid grid-cols-3 items-end justify-items-center">
+        <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 pb-6 pt-2 px-2 z-50">
+            <div class="max-w-md mx-auto grid grid-cols-5 items-end justify-items-center">
                 <!-- ホーム -->
                 <button onclick="switchTab('home')" id="nav-home" class="flex flex-col items-center gap-1 text-emerald-600">
-                    <i data-lucide="home" class="w-6 h-6"></i>
+                    <i data-lucide="home" class="w-5 h-5"></i>
                     <span class="text-[10px] font-bold">ホーム</span>
+                </button>
+
+                <!-- カレンダー（準備中） -->
+                <button onclick="switchTab('calendar')" id="nav-calendar" class="flex flex-col items-center gap-1 text-slate-400">
+                    <i data-lucide="calendar" class="w-5 h-5"></i>
+                    <span class="text-[10px] font-bold">カレンダー</span>
                 </button>
 
                 <!-- 中央の目立つ「撮る」ボタン -->
@@ -370,12 +401,18 @@
                     <div class="w-14 h-14 bg-emerald-600 group-active:scale-95 text-white rounded-full shadow-lg shadow-emerald-600/30 flex items-center justify-center border-4 border-slate-50 transition">
                         <i data-lucide="camera" class="w-6 h-6"></i>
                     </div>
-                    <span class="text-[10px] font-bold text-slate-600 mt-1">馬券を撮る</span>
+                    <span class="text-[10px] font-bold text-slate-600 mt-1 whitespace-nowrap">馬券を撮る</span>
+                </button>
+
+                <!-- 分析 -->
+                <button onclick="switchTab('analysis')" id="nav-analysis" class="flex flex-col items-center gap-1 text-slate-400">
+                    <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+                    <span class="text-[10px] font-bold">分析</span>
                 </button>
 
                 <!-- 履歴 -->
                 <button onclick="switchTab('history')" id="nav-history" class="flex flex-col items-center gap-1 text-slate-400">
-                    <i data-lucide="list" class="w-6 h-6"></i>
+                    <i data-lucide="list" class="w-5 h-5"></i>
                     <span class="text-[10px] font-bold">履歴</span>
                 </button>
             </div>
@@ -575,28 +612,165 @@
         // ==========================================
         function switchTab(tab) {
             currentTab = tab;
-            const views = ['home', 'scan', 'confirm', 'history'];
+            const views = ['home', 'calendar', 'scan', 'confirm', 'analysis', 'history'];
             views.forEach(v => {
-                document.getElementById(`view-${v}`).classList.toggle('hidden', v !== tab);
+                const el = document.getElementById(`view-${v}`);
+                if (el) el.classList.toggle('hidden', v !== tab);
             });
 
             // ヘッダーサブタイトル更新
             const subtitles = {
                 home: '成績ダッシュボード',
+                calendar: '収支カレンダー',
                 scan: '馬券スキャン＆AI読み取り',
                 confirm: '記録内容の確認・修正',
+                analysis: '成績分析レポート',
                 history: '馬券履歴一覧'
             };
             document.getElementById('header-subtitle').textContent = subtitles[tab] || '';
 
             // ナビゲーションの色更新
-            document.getElementById('nav-home').className = `flex flex-col items-center gap-1 py-1 px-4 transition ${tab === 'home' ? 'text-emerald-600' : 'text-slate-400'}`;
-            document.getElementById('nav-history').className = `flex flex-col items-center gap-1 py-1 px-4 transition ${tab === 'history' ? 'text-emerald-600' : 'text-slate-400'}`;
+            const navTabs = ['home', 'calendar', 'analysis', 'history'];
+            navTabs.forEach(t => {
+                const navEl = document.getElementById(`nav-${t}`);
+                if (navEl) {
+                    navEl.className = `flex flex-col items-center gap-1 transition ${tab === t ? 'text-emerald-600' : 'text-slate-400'}`;
+                }
+            });
 
             if (tab === 'home' || tab === 'history') {
                 renderAll();
+            } else if (tab === 'analysis') {
+                renderAnalysis();
             }
             window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ==========================================
+        // 分析タブの切り替え＆描画
+        // ==========================================
+        let analysisTab = 'ticket'; // 'ticket' | 'venue' | 'ouen'
+
+        function switchAnalysisTab(tab) {
+            analysisTab = tab;
+            ['ticket', 'venue', 'ouen'].forEach(t => {
+                const btn = document.getElementById(`atab-${t}`);
+                if (!btn) return;
+                if (t === tab) {
+                    btn.className = 'py-2 text-xs font-bold rounded-xl bg-white text-emerald-600 shadow-sm transition';
+                } else {
+                    btn.className = 'py-2 text-xs font-bold rounded-xl text-slate-500 transition';
+                }
+            });
+            renderAnalysis();
+        }
+
+        function renderAnalysis() {
+            const container = document.getElementById('analysis-content');
+            if (!container) return;
+
+            // 応援馬券（単勝＋複勝）一覧
+            if (analysisTab === 'ouen') {
+                const ouenList = records
+                    .filter(r => r.ticketType === '単勝＋複勝')
+                    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+                if (ouenList.length === 0) {
+                    container.innerHTML = `<div class="bg-white rounded-3xl p-8 text-center text-sm text-slate-400 border border-slate-100">まだ「単勝＋複勝」の記録がありません</div>`;
+                    return;
+                }
+
+                container.innerHTML = ouenList.map(r => {
+                    const statusBadge = r.status === 'win'
+                        ? `<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-700">的中</span>`
+                        : r.status === 'lose'
+                        ? `<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-red-100 text-red-600">ハズレ</span>`
+                        : `<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-100 text-slate-500">未確定</span>`;
+                    const amt = Number(r.amount) || 0;
+                    const pay = Number(r.payout) || 0;
+                    return `
+                        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center justify-between">
+                            <div class="space-y-1">
+                                <div class="flex items-center gap-2">
+                                    ${statusBadge}
+                                    <span class="text-xs text-slate-400">${r.date || ''}</span>
+                                </div>
+                                <div class="font-bold text-slate-800">${r.venue || ''} ${r.raceNumber || ''}</div>
+                                <div class="text-xs text-slate-500">馬番: <span class="font-bold text-slate-700">${r.numbers || '-'}</span></div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-xs text-slate-400">購入 ¥${amt.toLocaleString()}</div>
+                                <div class="text-sm font-extrabold ${pay > 0 ? 'text-emerald-600' : 'text-slate-700'}">払戻 ¥${pay.toLocaleString()}</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                return;
+            }
+
+            // 券種別 or 競馬場別の集計
+            const keyField = analysisTab === 'ticket' ? 'ticketType' : 'venue';
+            const groups = {};
+
+            records.forEach(r => {
+                if (r.status !== 'win' && r.status !== 'lose') return;
+                const key = (r[keyField] || '不明').trim() || '不明';
+                if (!groups[key]) {
+                    groups[key] = { name: key, investment: 0, payout: 0, points: 0, wins: 0 };
+                }
+                const g = groups[key];
+                g.investment += Number(r.amount) || 0;
+                g.payout += Number(r.payout) || 0;
+
+                const rawNumbers = (r.numbers || '').trim();
+                const numItems = rawNumbers ? rawNumbers.split(/[,、]/).map(s => s.trim()).filter(Boolean).length : 1;
+                const points = r.ticketType === '単勝＋複勝' ? numItems * 2 : numItems;
+
+                g.points += points;
+                if (r.status === 'win') g.wins += 1;
+            });
+
+            const list = Object.values(groups).sort((a, b) => {
+                const roiA = a.investment > 0 ? a.payout / a.investment : 0;
+                const roiB = b.investment > 0 ? b.payout / b.investment : 0;
+                return roiB - roiA;
+            });
+
+            if (list.length === 0) {
+                container.innerHTML = `<div class="bg-white rounded-3xl p-8 text-center text-sm text-slate-400 border border-slate-100">確定した馬券データがまだありません</div>`;
+                return;
+            }
+
+            container.innerHTML = list.map(g => {
+                const profit = g.payout - g.investment;
+                const roi = g.investment > 0 ? (g.payout / g.investment) * 100 : 0;
+                const hitRate = g.points > 0 ? (g.wins / g.points) * 100 : 0;
+                const profitPrefix = profit > 0 ? '+' : '';
+                const profitColor = profit > 0 ? 'text-emerald-600' : (profit < 0 ? 'text-red-500' : 'text-slate-600');
+
+                return `
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="font-extrabold text-slate-800">${g.name}</span>
+                            <span class="text-sm font-extrabold ${profitColor}">${profitPrefix}¥${profit.toLocaleString()}</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-center">
+                            <div>
+                                <div class="text-[10px] text-slate-400">回収率</div>
+                                <div class="text-sm font-extrabold text-slate-800">${roi.toFixed(1)}%</div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] text-slate-400">的中率</div>
+                                <div class="text-sm font-extrabold text-slate-800">${hitRate.toFixed(1)}%</div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] text-slate-400">的中/点数</div>
+                                <div class="text-sm font-bold text-slate-600">${g.wins}/${g.points}点</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
         }
 
         // ==========================================
