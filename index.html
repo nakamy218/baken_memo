@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <!-- PWA風設定（ホーム画面に追加した時にフルスクリーン風に表示） -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="紙馬券メモ">
+    <meta name="theme-color" content="#059669">
+    <title>紙馬券メモ - AI馬券記録＆成績管理</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Inter & Noto Sans JP) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            background-color: #f1f5f9;
+        }
+        /* 安全領域（iPhoneのノッチ・ホームバー対策） */
+        .pb-safe {
+            padding-bottom: env(safe-area-inset-bottom, 1rem);
+        }
+        .pt-safe {
+            padding-top: env(safe-area-inset-top, 0px);
+        }
+        /* スクロールバー非表示（スッキリ見せる） */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* ローディングスピナー */
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .animate-spin-slow {
+            animation: spin 1s linear infinite;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-emerald-200">
+
+    <!-- アプリ全体のコンテナ（PCでもスマホ幅で見やすく中央配置） -->
+    <div id="app" class="max-w-md mx-auto min-h-screen bg-slate-50 shadow-2xl relative flex flex-col">
+
+        <!-- 共通ヘッダー -->
+        <header class="bg-emerald-600 text-white px-4 py-3.5 pt-safe sticky top-0 z-30 shadow-md flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
+                    <i data-lucide="ticket" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base leading-tight tracking-tight">紙馬券メモ</h1>
+                    <p id="header-subtitle" class="text-[10px] text-emerald-100 font-medium">成績ダッシュボード</p>
+                </div>
+            </div>
+            <button onclick="openSettingsModal()" class="p-2 rounded-full hover:bg-white/15 active:scale-95 transition" aria-label="設定">
+                <i data-lucide="settings" class="w-5 h-5"></i>
+            </button>
+        </header>
+
+        <!-- トースト通知（alertの代わり） -->
+        <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-sm pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+            <div id="toast-inner" class="bg-slate-800 text-white text-sm font-medium px-4 py-3 rounded-2xl shadow-lg flex items-center gap-2.5">
+                <i id="toast-icon" data-lucide="check-circle" class="w-5 h-5 text-emerald-400 shrink-0"></i>
+                <span id="toast-message">保存しました</span>
+            </div>
+        </div>
+
+        <!-- メインコンテンツエリア -->
+        <main class="flex-1 overflow-y-auto pb-28">
+
+            <!-- ==========================================
+                 1. ホーム（成績ダッシュボード画面）
+                 ========================================== -->
+            <section id="view-home" class="p-4 space-y-4">
+                <!-- 期間切り替えタブ（通算 / 今月） -->
+                <div class="bg-slate-200/80 p-1 rounded-2xl flex text-sm font-bold">
+                    <button id="period-all" onclick="setDashboardPeriod('all')" class="flex-1 py-2 rounded-xl transition bg-white text-emerald-700 shadow-sm">
+                        通算成績
+                    </button>
+                    <button id="period-month" onclick="setDashboardPeriod('month')" class="flex-1 py-2 rounded-xl transition text-slate-500">
+                        今月の成績
+                    </button>
+                </div>
+
+                <!-- 収支メインカード -->
+                <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100 relative overflow-hidden">
+                    <div class="absolute -right-6 -top-6 w-28 h-28 bg-emerald-50 rounded-full opacity-70 pointer-events-none"></div>
+                    <p class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">トータル収支</p>
+                    <div class="flex items-baseline gap-1">
+                        <span id="stat-profit" class="text-4xl font-extrabold tracking-tight text-slate-800">¥0</span>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-3 mt-5 pt-4 border-t border-slate-100">
+                        <div>
+                            <p class="text-xs text-slate-400 font-medium mb-0.5">投資額</p>
+                            <p id="stat-investment" class="text-lg font-bold text-slate-700">¥0</p>
+                        </div>
+                        <div>
+                            <p class="text-xs text-slate-400 font-medium mb-0.5">払戻額</p>
+                            <p id="stat-payout" class="text-lg font-bold text-emerald-600">¥0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 的中率・回収率カード -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-100">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-slate-400">回収率</span>
+                            <div class="w-7 h-7 rounded-full bg-emerald-50 flex items-center justify-center">
+                                <i data-lucide="trending-up" class="w-4 h-4 text-emerald-600"></i>
+                            </div>
+                        </div>
+                        <p id="stat-roi" class="text-2xl font-extrabold text-slate-800">0.0<span class="text-sm font-bold text-slate-400 ml-0.5">%</span></p>
+                        <p id="stat-count-settled" class="text-[11px] text-slate-400 mt-1">確定 0件</p>
+                    </div>
+
+                    <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-100">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-slate-400">的中率</span>
+                            <div class="w-7 h-7 rounded-full bg-amber-50 flex items-center justify-center">
+                                <i data-lucide="target" class="w-4 h-4 text-amber-500"></i>
+                            </div>
+                        </div>
+                        <p id="stat-hitrate" class="text-2xl font-extrabold text-slate-800">0.0<span class="text-sm font-bold text-slate-400 ml-0.5">%</span></p>
+                        <p id="stat-hit-detail" class="text-[11px] text-slate-400 mt-1">的中 0 / 0件</p>
+                    </div>
+                </div>
+
+                <!-- APIキー未設定の案内バナー（未設定時のみ表示） -->
+                <div id="api-warning-banner" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-start gap-3">
+                    <i data-lucide="key-round" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+                    <div class="flex-1 text-xs text-amber-800 leading-relaxed">
+                        <p class="font-bold mb-0.5">AI読み取りを使うにはAPIキー設定が必要です</p>
+                        <p>右上の歯車アイコンからGemini APIキーを登録してください（スマホ内にのみ安全に保存されます）。</p>
+                    </div>
+                    <button onclick="openSettingsModal()" class="text-xs font-bold text-amber-700 bg-amber-100 px-2.5 py-1.5 rounded-xl shrink-0">
+                        設定
+                    </button>
+                </div>
+
+                <!-- 最近の記録プレビュー -->
+                <div class="pt-2">
+                    <div class="flex items-center justify-between mb-2.5 px-1">
+                        <h2 class="text-sm font-bold text-slate-700">最近の馬券</h2>
+                        <button onclick="switchTab('history')" class="text-xs font-bold text-emerald-600 flex items-center gap-0.5">
+                            すべて見る <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                    <div id="home-recent-list" class="space-y-2.5">
+                        <!-- JSで動的生成 -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==========================================
+                 2. 撮影＆Gemini API読み取り画面
+                 ========================================== -->
+            <section id="view-scan" class="hidden p-4 space-y-4">
+                <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100 text-center">
+                    <h2 class="text-base font-bold text-slate-800 mb-1">馬券を撮影して記録</h2>
+                    <p class="text-xs text-slate-500 mb-5">紙の馬券が明るくハッキリ写るように撮ってください</p>
+
+                    <!-- 画像プレビュー枠 -->
+                    <div id="image-preview-container" class="hidden mb-4 relative rounded-2xl overflow-hidden bg-slate-900 border border-slate-200">
+                        <img id="image-preview" src="" alt="馬券プレビュー" class="w-full max-h-64 object-contain mx-auto">
+                        <button onclick="clearSelectedImage()" class="absolute top-2 right-2 bg-black/60 text-white p-1.5 rounded-full hover:bg-black/80">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <!-- カメラ / ライブラリ選択ボタン -->
+                    <div id="upload-buttons" class="grid grid-cols-1 gap-3">
+                        <label class="cursor-pointer bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold py-4 px-4 rounded-2xl shadow-md shadow-emerald-200 flex items-center justify-center gap-2.5 transition">
+                            <i data-lucide="camera" class="w-6 h-6"></i>
+                            <span>カメラで馬券を撮る</span>
+                            <input type="file" id="camera-input" accept="image/*" capture="environment" class="hidden" onchange="handleImageSelect(event)">
+                        </label>
+
+                        <label class="cursor-pointer bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-700 font-bold py-3.5 px-4 rounded-2xl flex items-center justify-center gap-2 transition">
+                            <i data-lucide="image" class="w-5 h-5"></i>
+                            <span>写真フォルダから選ぶ</span>
+                            <input type="file" id="gallery-input" accept="image/*" class="hidden" onchange="handleImageSelect(event)">
+                        </label>
+                    </div>
+
+                    <!-- AI読み取り実行ボタン（画像選択後に表示） -->
+                    <div id="analyze-section" class="hidden mt-4 space-y-2.5">
+                        <button id="btn-analyze" onclick="analyzeTicketWithGemini()" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold py-4 px-4 rounded-2xl shadow-md flex items-center justify-center gap-2 transition">
+                            <i data-lucide="sparkles" class="w-5 h-5"></i>
+                            <span>AIで読み取る</span>
+                        </button>
+                    </div>
+
+                    <!-- ローディング表示 -->
+                    <div id="analyze-loading" class="hidden mt-4 py-6 flex flex-col items-center justify-center gap-3 bg-emerald-50 rounded-2xl border border-emerald-100">
+                        <div class="w-8 h-8 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin-slow"></div>
+                        <p class="text-sm font-bold text-emerald-800">AIが馬券を読み取り中...</p>
+                        <p class="text-[11px] text-emerald-600">数秒かかります</p>
+                    </div>
+
+                    <!-- エラーメッセージ表示 -->
+                    <div id="analyze-error" class="hidden mt-4 p-3.5 bg-red-50 border border-red-200 rounded-2xl text-left">
+                        <div class="flex items-start gap-2.5">
+                            <i data-lucide="alert-circle" class="w-5 h-5 text-red-500 shrink-0 mt-0.5"></i>
+                            <div class="text-xs text-red-700 leading-relaxed">
+                                <p class="font-bold mb-0.5">読み取りエラー</p>
+                                <p id="analyze-error-text"></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 手動入力へ進むボタン -->
+                    <div class="mt-5 pt-4 border-t border-slate-100">
+                        <button onclick="openManualEntry()" class="w-full py-2.5 text-sm font-bold text-slate-500 hover:text-emerald-600 flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="edit-3" class="w-4 h-4"></i>
+                            <span>写真を使わず手動で入力して進む</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==========================================
+                 3. 確認・修正画面（フォーム）
+                 ========================================== -->
+            <section id="view-confirm" class="hidden p-4 space-y-4">
+                <div class="flex items-center justify-between px-1">
+                    <h2 id="confirm-title" class="text-base font-bold text-slate-800">読み取り内容の確認・修正</h2>
+                    <button onclick="cancelConfirm()" class="text-xs font-bold text-slate-400 hover:text-slate-600">キャンセル</button>
+                </div>
+
+                <form id="ticket-form" onsubmit="saveTicket(event)" class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100 space-y-4">
+                    <input type="hidden" id="form-id">
+
+                    <!-- 開催日 -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">開催日</label>
+                        <input type="date" id="form-date" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+
+                    <!-- 競馬場 ＆ レース番号 -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">競馬場</label>
+                            <input type="text" id="form-venue" list="venue-list" placeholder="例: 東京" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <datalist id="venue-list">
+                                <option value="東京"><option value="中山"><option value="京都"><option value="阪神">
+                                <option value="中京"><option value="小倉"><option value="新潟"><option value="福島">
+                                <option value="札幌"><option value="函館"><option value="大井"><option value="川崎">
+                                <option value="船橋"><option value="浦和"><option value="園田"><option value="門別">
+                            </datalist>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">レース番号</label>
+                            <input type="text" id="form-raceNumber" placeholder="例: 11R" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                    </div>
+
+                    <!-- 券種 -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">券種</label>
+                        <select id="form-ticketType" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="単勝">単勝</option>
+                            <option value="複勝">複勝</option>
+                            <option value="枠連">枠連</option>
+                            <option value="馬連">馬連</option>
+                            <option value="ワイド">ワイド</option>
+                            <option value="馬単">馬単</option>
+                            <option value="3連複">3連複</option>
+                            <option value="3連単">3連単</option>
+                        </select>
+                    </div>
+
+                    <!-- 買い目 -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">買い目（馬番）</label>
+                        <input type="text" id="form-numbers" placeholder="例: 1-5-12 / 3 → 7" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+
+                    <!-- 購入金額 -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">購入金額（円）</label>
+                        <input type="number" id="form-amount" min="100" step="100" placeholder="例: 1000" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+
+                    <hr class="border-slate-100">
+
+                    <!-- ステータス ＆ 払戻金額 -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">結果ステータス</label>
+                            <select id="form-status" onchange="handleFormStatusChange()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="pending">未確定</option>
+                                <option value="win">的中</option>
+                                <option value="lose">ハズレ</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">払戻金額（円）</label>
+                            <input type="number" id="form-payout" min="0" step="10" placeholder="0" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                    </div>
+
+                    <!-- メモ -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">メモ（任意）</label>
+                        <textarea id="form-memo" rows="2" placeholder="例: パドックで良く見えた、本命レースなど" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                    </div>
+
+                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold py-3.5 rounded-2xl shadow-md shadow-emerald-200 transition flex items-center justify-center gap-2">
+                        <i data-lucide="check" class="w-5 h-5"></i>
+                        <span>この内容で保存する</span>
+                    </button>
+                </form>
+            </section>
+
+            <!-- ==========================================
+                 4. 履歴一覧画面
+                 ========================================== -->
+            <section id="view-history" class="hidden p-4 space-y-4">
+                <!-- フィルタータブ -->
+                <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                    <button onclick="setHistoryFilter('all')" id="filter-all" class="px-4 py-1.5 rounded-full text-xs font-bold bg-emerald-600 text-white shrink-0 transition">すべて</button>
+                    <button onclick="setHistoryFilter('pending')" id="filter-pending" class="px-4 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 shrink-0 transition">未確定</button>
+                    <button onclick="setHistoryFilter('win')" id="filter-win" class="px-4 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 shrink-0 transition">的中</button>
+                    <button onclick="setHistoryFilter('lose')" id="filter-lose" class="px-4 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 shrink-0 transition">ハズレ</button>
+                </div>
+
+                <!-- 履歴リスト -->
+                <div id="history-list" class="space-y-3">
+                    <!-- JSで動的生成 -->
+                </div>
+            </section>
+        </main>
+
+        <!-- 下部固定タブバー -->
+        <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 pt-2 pb-safe z-30 flex items-end justify-around">
+            <button onclick="switchTab('home')" id="nav-home" class="flex flex-col items-center gap-1 py-1 px-4 text-emerald-600 transition">
+                <i data-lucide="home" class="w-6 h-6"></i>
+                <span class="text-[10px] font-bold">ホーム</span>
+            </button>
+
+            <!-- 中央の目立つ「撮る」ボタン -->
+            <button onclick="switchTab('scan')" id="nav-scan" class="flex flex-col items-center -mt-6 group">
+                <div class="w-14 h-14 bg-emerald-600 group-active:scale-95 text-white rounded-full shadow-lg shadow-emerald-600/30 flex items-center justify-center border-4 border-slate-50 transition">
+                    <i data-lucide="camera" class="w-6 h-6"></i>
+                </div>
+                <span class="text-[10px] font-bold text-slate-600 mt-0.5">馬券を撮る</span>
+            </button>
+
+            <button onclick="switchTab('history')" id="nav-history" class="flex flex-col items-center gap-1 py-1 px-4 text-slate-400 transition">
+                <i data-lucide="list" class="w-6 h-6"></i>
+                <span class="text-[10px] font-bold">履歴</span>
+            </button>
+        </nav>
+
+        <!-- ==========================================
+             設定モーダル（APIキー安全設定・データ管理）
+             ========================================== -->
+        <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-5 max-h-[90vh] overflow-y-auto shadow-2xl">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="settings" class="w-5 h-5 text-emerald-600"></i>
+                        設定
+                    </h3>
+                    <button onclick="closeSettingsModal()" class="p-1.5 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- APIキー設定 -->
+                <div class="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Gemini APIキー</label>
+                        <div class="relative">
+                            <input type="password" id="setting-api-key" placeholder="AIza..." class="w-full bg-white border border-slate-300 rounded-xl pl-3.5 pr-10 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <button type="button" onclick="toggleApiKeyVisibility()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1">
+                                <i id="eye-icon" data-lucide="eye" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+                            ※入力したキーは<strong>このスマホのブラウザ内（localStorage）にのみ保存</strong>され、外部サーバーやGitHubには保存されません。
+                        </p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">使用AIモデル</label>
+                        <select id="setting-model" class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="gemini-2.5-flash">gemini-2.5-flash（推奨・高速）</option>
+                            <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+                            <option value="gemini-1.5-flash">gemini-1.5-flash</option>
+                        </select>
+                    </div>
+
+                    <button onclick="saveSettings()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-sm transition">
+                        設定を保存する
+                    </button>
+                </div>
+
+                <!-- データ管理 -->
+                <div class="space-y-2.5">
+                    <p class="text-xs font-bold text-slate-400 uppercase tracking-wider px-1">データ管理</p>
+                    <button onclick="exportData()" class="w-full bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold py-3 px-4 rounded-xl text-sm flex items-center justify-between transition">
+                        <span class="flex items-center gap-2"><i data-lucide="download" class="w-4 h-4 text-emerald-600"></i> データをJSONで書き出し</span>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                    </button>
+
+                    <button onclick="openDeleteConfirmModal()" class="w-full bg-red-50 border border-red-100 hover:bg-red-100 text-red-600 font-bold py-3 px-4 rounded-xl text-sm flex items-center justify-between transition">
+                        <span class="flex items-center gap-2"><i data-lucide="trash-2" class="w-4 h-4"></i> すべての馬券データを削除</span>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-red-400"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             的中・払戻入力モーダル
+             ========================================== -->
+        <div id="win-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl space-y-4">
+                <div class="text-center">
+                    <div class="w-12 h-12 bg-amber-100 text-amber-500 rounded-full flex items-center justify-center mx-auto mb-2">
+                        <i data-lucide="trophy" class="w-6 h-6"></i>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-800">的中おめでとうございます！</h3>
+                    <p id="win-modal-subtitle" class="text-xs text-slate-500 mt-0.5"></p>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">払戻金額（円）</label>
+                    <input type="number" id="win-modal-payout" min="10" step="10" placeholder="例: 3500" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-lg font-extrabold text-emerald-700 text-center focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button onclick="closeWinModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-600 font-bold text-sm">キャンセル</button>
+                    <button onclick="confirmWinPayout()" class="py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm shadow-sm">確定する</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             全削除確認モーダル（confirm()の代わり）
+             ========================================== -->
+        <div id="delete-all-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl space-y-4 text-center">
+                <div class="w-12 h-12 bg-red-100 text-red-500 rounded-full flex items-center justify-center mx-auto">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-slate-800">全データを削除しますか？</h3>
+                    <p class="text-xs text-slate-500 mt-1">保存された馬券の記録がすべて消去されます。この操作は取り消せません。</p>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button onclick="closeDeleteConfirmModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-600 font-bold text-sm">やめる</button>
+                    <button onclick="executeDeleteAllData()" class="py-2.5 rounded-xl bg-red-600 text-white font-bold text-sm shadow-sm">削除する</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // ==========================================
+        // 状態管理・定数
+        // ==========================================
+        const STORAGE_KEYS = {
+            RECORDS: 'baken_records',
+            API_KEY: 'baken_gemini_api_key',
+            MODEL: 'baken_gemini_model'
+        };
+
+        let records = [];
+        let currentTab = 'home';
+        let dashboardPeriod = 'all'; // 'all' | 'month'
+        let historyFilter = 'all';   // 'all' | 'pending' | 'win' | 'lose'
+        let selectedImageBase64 = null;
+        let selectedImageMimeType = 'image/jpeg';
+        let winModalTargetId = null;
+
+        // ==========================================
+        // 初期化
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadRecords();
+            checkApiKeyBanner();
+            renderAll();
+            lucide.createIcons();
+        });
+
+        function loadRecords() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEYS.RECORDS);
+                records = raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                console.error('Failed to load records:', e);
+                records = [];
+            }
+        }
+
+        function saveRecordsToStorage() {
+            localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(records));
+        }
+
+        function getApiKey() {
+            return (localStorage.getItem(STORAGE_KEYS.API_KEY) || '').trim();
+        }
+
+        function getModel() {
+            return localStorage.getItem(STORAGE_KEYS.MODEL) || 'gemini-2.5-flash';
+        }
+
+        function checkApiKeyBanner() {
+            const banner = document.getElementById('api-warning-banner');
+            if (!getApiKey()) {
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // トースト通知
+        // ==========================================
+        let toastTimer = null;
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-message');
+            const iconEl = document.getElementById('toast-icon');
+
+            msgEl.textContent = message;
+            if (type === 'error') {
+                iconEl.setAttribute('data-lucide', 'alert-circle');
+                iconEl.className = 'w-5 h-5 text-red-400 shrink-0';
+            } else {
+                iconEl.setAttribute('data-lucide', 'check-circle');
+                iconEl.className = 'w-5 h-5 text-emerald-400 shrink-0';
+            }
+            lucide.createIcons();
+
+            toast.classList.remove('opacity-0', '-translate-y-2', 'pointer-events-none');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2', 'pointer-events-none');
+            }, 2600);
+        }
+
+        // ==========================================
+        // タブ切り替え
+        // ==========================================
+        function switchTab(tab) {
+            currentTab = tab;
+            const views = ['home', 'scan', 'confirm', 'history'];
+            views.forEach(v => {
+                document.getElementById(`view-${v}`).classList.toggle('hidden', v !== tab);
+            });
+
+            // ヘッダーサブタイトル更新
+            const subtitles = {
+                home: '成績ダッシュボード',
+                scan: '馬券スキャン＆AI読み取り',
+                confirm: '記録内容の確認・修正',
+                history: '馬券履歴一覧'
+            };
+            document.getElementById('header-subtitle').textContent = subtitles[tab] || '';
+
+            // ナビゲーションの色更新
+            document.getElementById('nav-home').className = `flex flex-col items-center gap-1 py-1 px-4 transition ${tab === 'home' ? 'text-emerald-600' : 'text-slate-400'}`;
+            document.getElementById('nav-history').className = `flex flex-col items-center gap-1 py-1 px-4 transition ${tab === 'history' ? 'text-emerald-600' : 'text-slate-400'}`;
+
+            if (tab === 'home' || tab === 'history') {
+                renderAll();
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ==========================================
+        // ダッシュボード集計・描画
+        // ==========================================
+        function setDashboardPeriod(period) {
+            dashboardPeriod = period;
+            const allBtn = document.getElementById('period-all');
+            const monthBtn = document.getElementById('period-month');
+
+            if (period === 'all') {
+                allBtn.className = 'flex-1 py-2 rounded-xl transition bg-white text-emerald-700 shadow-sm';
+                monthBtn.className = 'flex-1 py-2 rounded-xl transition text-slate-500';
+            } else {
+                monthBtn.className = 'flex-1 py-2 rounded-xl transition bg-white text-emerald-700 shadow-sm';
+                allBtn.className = 'flex-1 py-2 rounded-xl transition text-slate-500';
+            }
+            renderDashboard();
+        }
+
+        function renderAll() {
+            renderDashboard();
+            renderHistory();
+            checkApiKeyBanner();
+            lucide.createIcons();
+        }
+
+        function renderDashboard() {
+            const now = new Date();
+            const currentYearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+            const filtered = dashboardPeriod === 'month'
+                ? records.filter(r => (r.date || '').startsWith(currentYearMonth))
+                : records;
+
+            let totalInvestment = 0;
+            let totalPayout = 0;
+            let settledCount = 0;
+            let winCount = 0;
+
+            filtered.forEach(r => {
+                const amt = Number(r.amount) || 0;
+                const pay = Number(r.payout) || 0;
+                if (r.status === 'win' || r.status === 'lose') {
+                    totalInvestment += amt;
+                    totalPayout += pay;
+                    settledCount++;
+                    if (r.status === 'win') winCount++;
+                }
+            });
+
+            const profit = totalPayout - totalInvestment;
+            const roi = totalInvestment > 0 ? (totalPayout / totalInvestment) * 100 : 0;
+            const hitRate = settledCount > 0 ? (winCount / settledCount) * 100 : 0;
+
+            // 収支表示
+            const profitEl = document.getElementById('stat-profit');
+            const prefix = profit > 0 ? '+' : '';
+            profitEl.textContent = `${prefix}¥${profit.toLocaleString()}`;
+            profitEl.className = `text-4xl font-extrabold tracking-tight ${profit > 0 ? 'text-emerald-600' : (profit < 0 ? 'text-red-500' : 'text-slate-800')}`;
+
+            document.getElementById('stat-investment').textContent = `¥${totalInvestment.toLocaleString()}`;
+            document.getElementById('stat-payout').textContent = `¥${totalPayout.toLocaleString()}`;
+            document.getElementById('stat-roi').innerHTML = `${roi.toFixed(1)}<span class="text-sm font-bold text-slate-400 ml-0.5">%</span>`;
+            document.getElementById('stat-hitrate').innerHTML = `${hitRate.toFixed(1)}<span class="text-sm font-bold text-slate-400 ml-0.5">%</span>`;
+            document.getElementById('stat-count-settled').textContent = `確定 ${settledCount}件`;
+            document.getElementById('stat-hit-detail').textContent = `的中 ${winCount} / ${settledCount}件`;
+
+            // 最近の馬券（最新3件）
+            const recentContainer = document.getElementById('home-recent-list');
+            const sorted = [...records].sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id - a.id);
+            const recent = sorted.slice(0, 3);
+
+            if (recent.length === 0) {
+                recentContainer.innerHTML = `
+                    <div class="bg-white rounded-2xl p-6 text-center border border-dashed border-slate-300">
+                        <p class="text-sm font-bold text-slate-500 mb-1">まだ馬券の記録がありません</p>
+                        <p class="text-xs text-slate-400">下の「馬券を撮る」ボタンから記録しましょう</p>
+                    </div>
+                `;
+            } else {
+                recentContainer.innerHTML = recent.map(r => createTicketCardHTML(r, true)).join('');
+            }
+        }
+
+        // ==========================================
+        // 履歴一覧描画
+        // ==========================================
+        function setHistoryFilter(filter) {
+            historyFilter = filter;
+            ['all', 'pending', 'win', 'lose'].forEach(f => {
+                const btn = document.getElementById(`filter-${f}`);
+                if (f === filter) {
+                    btn.className = 'px-4 py-1.5 rounded-full text-xs font-bold bg-emerald-600 text-white shrink-0 transition';
+                } else {
+                    btn.className = 'px-4 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 shrink-0 transition';
+                }
+            });
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const listEl = document.getElementById('history-list');
+            const sorted = [...records].sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id - a.id);
+            const filtered = historyFilter === 'all'
+                ? sorted
+                : sorted.filter(r => r.status === historyFilter);
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `
+                    <div class="bg-white rounded-3xl p-8 text-center border border-dashed border-slate-300 mt-4">
+                        <p class="text-sm font-bold text-slate-500">該当する馬券がありません</p>
+                    </div>
+                `;
+            } else {
+                listEl.innerHTML = filtered.map(r => createTicketCardHTML(r, false)).join('');
+            }
+            lucide.createIcons();
+        }
+
+        function createTicketCardHTML(r, compact = false) {
+            const badgeMap = {
+                pending: '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">未確定</span>',
+                win: '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">的中</span>',
+                lose: '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-600">ハズレ</span>'
+            };
+
+            const payoutDisplay = r.status === 'win'
+                ? `<span class="text-emerald-600 font-extrabold">¥${Number(r.payout).toLocaleString()}</span>`
+                : (r.status === 'lose' ? `<span class="text-slate-400 font-bold">¥0</span>` : `<span class="text-slate-400 text-xs">未確定</span>`);
+
+            const actionBar = (!compact && r.status === 'pending') ? `
+                <div class="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-100">
+                    <button onclick="markAsLose(${r.id})" class="py-2 rounded-xl bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-600 text-xs font-bold transition flex items-center justify-center gap-1">
+                        <i data-lucide="x-circle" class="w-3.5 h-3.5"></i> ハズレ (¥0)
+                    </button>
+                    <button onclick="openWinModal(${r.id})" class="py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition flex items-center justify-center gap-1">
+                        <i data-lucide="trophy" class="w-3.5 h-3.5"></i> 的中・払戻入力
+                    </button>
+                </div>
+            ` : '';
+
+            const editControls = !compact ? `
+                <div class="flex items-center gap-1">
+                    <button onclick="editTicket(${r.id})" class="p-1.5 text-slate-400 hover:text-emerald-600 rounded-lg" aria-label="編集">
+                        <i data-lucide="edit-2" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="deleteTicket(${r.id})" class="p-1.5 text-slate-400 hover:text-red-500 rounded-lg" aria-label="削除">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            ` : '';
+
+            return `
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            ${badgeMap[r.status] || badgeMap.pending}
+                            <span class="text-xs font-bold text-slate-400">${r.date || ''}</span>
+                        </div>
+                        ${editControls}
+                    </div>
+                    <div class="flex items-baseline justify-between gap-2">
+                        <div>
+                            <p class="font-bold text-slate-800 text-sm">${escapeHTML(r.venue)} ${escapeHTML(r.raceNumber)} <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded ml-1">${escapeHTML(r.ticketType)}</span></p>
+                            <p class="text-xs font-semibold text-slate-600 mt-1">買い目: ${escapeHTML(r.numbers)}</p>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <p class="text-[11px] text-slate-400">購入 ¥${Number(r.amount).toLocaleString()}</p>
+                            <p class="text-sm mt-0.5">払戻 ${payoutDisplay}</p>
+                        </div>
+                    </div>
+                    ${r.memo && !compact ? `<p class="text-[11px] text-slate-500 mt-2 bg-slate-50 px-2.5 py-1.5 rounded-lg">${escapeHTML(r.memo)}</p>` : ''}
+                    ${actionBar}
+                </div>
+            `;
+        }
+
+        function escapeHTML(str) {
+            return String(str || '').replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        // ==========================================
+        // 画像選択 ＆ Gemini API読み取り
+        // ==========================================
+        function handleImageSelect(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            selectedImageMimeType = file.type || 'image/jpeg';
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const dataUrl = e.target.result;
+                selectedImageBase64 = dataUrl.split(',')[1];
+                document.getElementById('image-preview').src = dataUrl;
+                document.getElementById('image-preview-container').classList.remove('hidden');
+                document.getElementById('upload-buttons').classList.add('hidden');
+                document.getElementById('analyze-section').classList.remove('hidden');
+                document.getElementById('analyze-error').classList.add('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearSelectedImage() {
+            selectedImageBase64 = null;
+            document.getElementById('camera-input').value = '';
+            document.getElementById('gallery-input').value = '';
+            document.getElementById('image-preview-container').classList.add('hidden');
+            document.getElementById('upload-buttons').classList.remove('hidden');
+            document.getElementById('analyze-section').classList.add('hidden');
+            document.getElementById('analyze-error').classList.add('hidden');
+        }
+
+        async function analyzeTicketWithGemini() {
+            const apiKey = getApiKey();
+            const errorBox = document.getElementById('analyze-error');
+            const errorText = document.getElementById('analyze-error-text');
+
+            if (!apiKey) {
+                errorText.textContent = 'Gemini APIキーが未設定です。右上の歯車アイコンからAPIキーを登録するか、下の「手動で入力して進む」をご利用ください。';
+                errorBox.classList.remove('hidden');
+                return;
+            }
+            if (!selectedImageBase64) return;
+
+            const model = getModel();
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+            document.getElementById('analyze-section').classList.add('hidden');
+            document.getElementById('analyze-loading').classList.remove('hidden');
+            errorBox.classList.add('hidden');
+
+            const prompt = `この画像は日本の競馬（JRAまたは地方競馬）の紙の馬券です。券面を読み取り、以下のキーのみを持つ厳密なJSONオブジェクトで返してください。Markdownのコードブロック記号（\`\`\`json等）は不要です。
+{
+  "date": "YYYY-MM-DD（不明な場合は今日に近い推測日付または空文字）",
+  "venue": "競馬場名（例: 東京, 中山, 京都, 阪神 など）",
+  "raceNumber": "レース番号（例: 11R）",
+  "ticketType": "券種（単勝 / 複勝 / 枠連 / 馬連 / ワイド / 馬単 / 3連複 / 3連単 のいずれか）",
+  "numbers": "買い目の馬番（例: 1-5-12 や 3→7）",
+  "amount": 1000
+}
+amountは購入合計金額を半角数値（円）で返してください。`;
+
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{
+                            parts: [
+                                { text: prompt },
+                                {
+                                    inlineData: {
+                                        mimeType: selectedImageMimeType,
+                                        data: selectedImageBase64
+                                    }
+                                }
+                            ]
+                        }],
+                        generationConfig: {
+                            temperature: 0.1,
+                            responseMimeType: 'application/json'
+                        }
+                    })
+                });
+
+                if (!res.ok) {
+                    const errData = await res.json().catch(() => ({}));
+                    throw new Error(errData?.error?.message || `APIエラー (${res.status})`);
+                }
+
+                const data = await res.json();
+                const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                const cleanJson = text.replace(/```json|```/g, '').trim();
+                const parsed = JSON.parse(cleanJson);
+
+                populateConfirmForm({
+                    id: '',
+                    date: parsed.date || getTodayString(),
+                    venue: parsed.venue || '',
+                    raceNumber: parsed.raceNumber || '',
+                    ticketType: parsed.ticketType || '単勝',
+                    numbers: parsed.numbers || '',
+                    amount: parsed.amount || '',
+                    status: 'pending',
+                    payout: 0,
+                    memo: ''
+                });
+
+                document.getElementById('confirm-title').textContent = '読み取り内容の確認・修正';
+                clearSelectedImage();
+                switchTab('confirm');
+                showToast('AIで読み取りました！内容を確認してください');
+
+            } catch (err) {
+                console.error(err);
+                errorText.textContent = `読み取りに失敗しました: ${err.message}。写真が不鮮明な場合は撮り直すか、手動入力でお進みください。`;
+                errorBox.classList.remove('hidden');
+                document.getElementById('analyze-section').classList.remove('hidden');
+            } finally {
+                document.getElementById('analyze-loading').classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // 確認・修正フォーム
+        // ==========================================
+        function getTodayString() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function openManualEntry() {
+            populateConfirmForm({
+                id: '',
+                date: getTodayString(),
+                venue: '',
+                raceNumber: '',
+                ticketType: '単勝',
+                numbers: '',
+                amount: '',
+                status: 'pending',
+                payout: 0,
+                memo: ''
+            });
+            document.getElementById('confirm-title').textContent = '馬券の手動入力';
+            switchTab('confirm');
+        }
+
+        function populateConfirmForm(r) {
+            document.getElementById('form-id').value = r.id || '';
+            document.getElementById('form-date').value = r.date || getTodayString();
+            document.getElementById('form-venue').value = r.venue || '';
+            document.getElementById('form-raceNumber').value = r.raceNumber || '';
+            document.getElementById('form-ticketType').value = r.ticketType || '単勝';
+            document.getElementById('form-numbers').value = r.numbers || '';
+            document.getElementById('form-amount').value = r.amount || '';
+            document.getElementById('form-status').value = r.status || 'pending';
+            document.getElementById('form-payout').value = r.payout || 0;
+            document.getElementById('form-memo').value = r.memo || '';
+            handleFormStatusChange();
+        }
+
+        function handleFormStatusChange() {
+            const status = document.getElementById('form-status').value;
+            const payoutInput = document.getElementById('form-payout');
+            if (status !== 'win') {
+                payoutInput.value = 0;
+                payoutInput.disabled = true;
+                payoutInput.classList.add('opacity-50');
+            } else {
+                payoutInput.disabled = false;
+                payoutInput.classList.remove('opacity-50');
+            }
+        }
+
+        function saveTicket(event) {
+            event.preventDefault();
+            const idVal = document.getElementById('form-id').value;
+            const status = document.getElementById('form-status').value;
+
+            const record = {
+                id: idVal ? Number(idVal) : Date.now(),
+                date: document.getElementById('form-date').value,
+                venue: document.getElementById('form-venue').value.trim(),
+                raceNumber: document.getElementById('form-raceNumber').value.trim(),
+                ticketType: document.getElementById('form-ticketType').value,
+                numbers: document.getElementById('form-numbers').value.trim(),
+                amount: Number(document.getElementById('form-amount').value) || 0,
+                status: status,
+                payout: status === 'win' ? (Number(document.getElementById('form-payout').value) || 0) : 0,
+                memo: document.getElementById('form-memo').value.trim()
+            };
+
+            if (idVal) {
+                const idx = records.findIndex(r => r.id === Number(idVal));
+                if (idx !== -1) records[idx] = record;
+                showToast('記録を更新しました');
+            } else {
+                records.push(record);
+                showToast('馬券を記録しました！');
+            }
+
+            saveRecordsToStorage();
+            switchTab('history');
+        }
+
+        function cancelConfirm() {
+            switchTab('home');
+        }
+
+        function editTicket(id) {
+            const r = records.find(item => item.id === id);
+            if (!r) return;
+            populateConfirmForm(r);
+            document.getElementById('confirm-title').textContent = '馬券の編集';
+            switchTab('confirm');
+        }
+
+        function deleteTicket(id) {
+            records = records.filter(item => item.id !== id);
+            saveRecordsToStorage();
+            renderAll();
+            showToast('記録を削除しました');
+        }
+
+        // ==========================================
+        // 履歴からのワンタップ結果入力
+        // ==========================================
+        function markAsLose(id) {
+            const idx = records.findIndex(r => r.id === id);
+            if (idx === -1) return;
+            records[idx].status = 'lose';
+            records[idx].payout = 0;
+            saveRecordsToStorage();
+            renderAll();
+            showToast('ハズレ（¥0）で確定しました');
+        }
+
+        function openWinModal(id) {
+            const r = records.find(item => item.id === id);
+            if (!r) return;
+            winModalTargetId = id;
+            document.getElementById('win-modal-subtitle').textContent = `${r.venue} ${r.raceNumber} ${r.ticketType} (${r.numbers})`;
+            document.getElementById('win-modal-payout').value = r.payout > 0 ? r.payout : '';
+            document.getElementById('win-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('win-modal-payout').focus(), 100);
+        }
+
+        function closeWinModal() {
+            winModalTargetId = null;
+            document.getElementById('win-modal').classList.add('hidden');
+        }
+
+        function confirmWinPayout() {
+            const val = Number(document.getElementById('win-modal-payout').value);
+            if (!val || val <= 0) {
+                showToast('払戻金額を入力してください', 'error');
+                return;
+            }
+            const idx = records.findIndex(r => r.id === winModalTargetId);
+            if (idx !== -1) {
+                records[idx].status = 'win';
+                records[idx].payout = val;
+                saveRecordsToStorage();
+                renderAll();
+                showToast(`的中 ¥${val.toLocaleString()} を記録しました！`);
+            }
+            closeWinModal();
+        }
+
+        // ==========================================
+        // 設定モーダル ＆ データ管理
+        // ==========================================
+        function openSettingsModal() {
+            document.getElementById('setting-api-key').value = getApiKey();
+            document.getElementById('setting-model').value = getModel();
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function toggleApiKeyVisibility() {
+            const input = document.getElementById('setting-api-key');
+            const eye = document.getElementById('eye-icon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                eye.setAttribute('data-lucide', 'eye-off');
+            } else {
+                input.type = 'password';
+                eye.setAttribute('data-lucide', 'eye');
+            }
+            lucide.createIcons();
+        }
+
+        function saveSettings() {
+            const key = document.getElementById('setting-api-key').value.trim();
+            const model = document.getElementById('setting-model').value;
+            if (key) {
+                localStorage.setItem(STORAGE_KEYS.API_KEY, key);
+            } else {
+                localStorage.removeItem(STORAGE_KEYS.API_KEY);
+            }
+            localStorage.setItem(STORAGE_KEYS.MODEL, model);
+            checkApiKeyBanner();
+            closeSettingsModal();
+            showToast('設定を保存しました');
+        }
+
+        function exportData() {
+            const blob = new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `baken_memo_backup_${getTodayString()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('バックアップを書き出しました');
+        }
+
+        function openDeleteConfirmModal() {
+            document.getElementById('delete-all-modal').classList.remove('hidden');
+        }
+
+        function closeDeleteConfirmModal() {
+            document.getElementById('delete-all-modal').classList.add('hidden');
+        }
+
+        function executeDeleteAllData() {
+            records = [];
+            saveRecordsToStorage();
+            closeDeleteConfirmModal();
+            closeSettingsModal();
+            renderAll();
+            showToast('すべてのデータを削除しました');
+        }
+    </script>
+</body>
+</html>
